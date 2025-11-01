@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>神秘礼物</title>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #f9fafb 0%, #f1f5f9 100%);
+      overflow-x: hidden;
+    }
+    
+    @keyframes popIn {
+      from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    
+    @keyframes float {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0); }
+      50% { transform: translate(-50%, -50%) translateY(-6px); }
+    }
+    
+    .initial-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    
+    .modal-content {
+      background: white;
+      padding: 1.5rem 2rem;
+      border-radius: 1rem;
+      text-align: center;
+      width: 90%;
+      max-width: 360px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+    }
+    
+    .blessing-card {
+      position: absolute;
+      padding: 0.6rem 1rem;
+      border-radius: 0.4rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      animation: popIn 0.3s forwards, float 5s ease-in-out infinite;
+      z-index: 10;
+      min-width: 140px;
+      text-align: center;
+      border: 1px solid currentColor;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    
+    .float-btn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+      cursor: pointer;
+      z-index: 900;
+      margin-top: 12px;
+      transition: transform 0.2s;
+    }
+    
+    .float-btn:hover {
+      transform: scale(1.05);
+    }
+
+    /* 音量控制按钮 */
+    .volume-btn {
+      bottom: 70px; /* 放在刷新按钮上方 */
+    }
+  </style>
+</head>
+<body>
+  <!-- 背景音乐元素 -->
+  <audio id="bgMusic" loop>
+    <source src="https://sf5-hl-cdn-tos.douyinstatic.com/obj/ies-music/7499771397531503370.mp3" type="audio/mpeg">
+  </audio>
+
+  <div class="initial-modal" id="initialModal">
+    <div class="modal-content">
+      <div class="text-4xl mb-3">🎁</div>
+      <h2 class="text-xl font-bold mb-2">神秘的礼物</h2>
+      <p class="text-gray-600 mb-5">您有一份神秘礼物，确定要打开吗？</p>
+      <button id="openBtn" style="background: #3B82F6; color: white; border: none; padding: 0.6rem 2rem; border-radius: 999px; font-weight: 500; cursor: pointer; transition: background 0.2s;">
+        确定
+      </button>
+    </div>
+  </div>
+  
+  <div id="blessingContainer" style="position: relative; width: 100%; height: 100vh;"></div>
+  
+  <!-- 控制按钮 -->
+  <div class="float-btn volume-btn" id="volumeBtn" style="display: none;">
+    <i class="fa fa-volume-up" id="volumeIcon"></i>
+  </div>
+  <div class="float-btn" id="restartBtn" style="display: none;">
+    <i class="fa fa-refresh"></i>
+  </div>
+
+  <script>
+    // 基础祝福数据
+    const baseBlessings = [
+      { text: "天天开心", emoji: "😄", color: "#EF4444" },
+      { text: "事事顺利", emoji: "✅", color: "#3B82F6" },
+      { text: "平安喜乐", emoji: "平安", color: "#10B981" },
+      { text: "活力满满", emoji: "💪", color: "#F59E0B" },
+      { text: "好运连连", emoji: "🍀", color: "#8B5CF6" },
+      { text: "前程似锦", emoji: "🚀", color: "#6366F1" },
+      { text: "被爱包围", emoji: "❤️", color: "#EC4899" },
+      { text: "健康平安", emoji: "🌿", color: "#06B6D4" }
+    ];
+
+    // 生成300个祝福
+    const blessings = [];
+    for (let i = 0; i < 300; i++) {
+      blessings.push(baseBlessings[i % baseBlessings.length]);
+    }
+
+    // DOM元素
+    const initialModal = document.getElementById('initialModal');
+    const openBtn = document.getElementById('openBtn');
+    const blessingContainer = document.getElementById('blessingContainer');
+    const restartBtn = document.getElementById('restartBtn');
+    const bgMusic = document.getElementById('bgMusic');
+    const volumeBtn = document.getElementById('volumeBtn');
+    const volumeIcon = document.getElementById('volumeIcon');
+
+    // 音乐控制
+    let isMuted = false;
+    
+    function toggleVolume() {
+      isMuted = !isMuted;
+      bgMusic.muted = isMuted;
+      volumeIcon.className = isMuted ? "fa fa-volume-off" : "fa fa-volume-up";
+    }
+
+    // 创建单个祝福标签
+    function createBlessingCard(blessing) {
+      const card = document.createElement('div');
+      
+      // 随机位置
+      const left = 3 + Math.random() * 94;
+      const top = 3 + Math.random() * 94;
+      
+      // 随机动画延迟
+      const floatDelay = Math.random() * 4;
+      
+      // 设置样式
+      card.className = 'blessing-card';
+      card.style.left = `${left}%`;
+      card.style.top = `${top}%`;
+      card.style.animationDelay = `0s, ${floatDelay}s`;
+      card.style.color = blessing.color;
+      card.style.backgroundColor = `${blessing.color}10`;
+      
+      // 设置内容
+      card.innerHTML = `
+        <div class="text-xl mb-1">${blessing.emoji}</div>
+        <div style="font-size: 0.9rem;">杜鑫杰${blessing.text}</div>
+      `;
+      
+      blessingContainer.appendChild(card);
+    }
+
+    // 渐进式加载祝福
+    function showAllBlessings() {
+      let index = 0;
+      const batchSize = 1;
+      const interval = 200;
+      
+      function loadBatch() {
+        const end = Math.min(index + batchSize, blessings.length);
+        for (let i = index; i < end; i++) {
+          createBlessingCard(blessings[i]);
+        }
+        index = end;
+        
+        if (index < blessings.length) {
+          setTimeout(loadBatch, interval);
+        }
+      }
+      
+      loadBatch();
+    }
+
+    // 清空所有标签
+    function clearAllBlessings() {
+      blessingContainer.innerHTML = '';
+    }
+
+    // 初始弹窗点击事件
+    openBtn.addEventListener('click', () => {
+      initialModal.style.display = 'none';
+      restartBtn.style.display = 'flex';
+      volumeBtn.style.display = 'flex';
+      
+      // 播放背景音乐（处理浏览器自动播放限制）
+      bgMusic.play().catch(e => {
+        console.log('需要用户交互才能播放音乐，点击页面任意位置继续');
+        // 监听一次点击事件来播放音乐
+        document.addEventListener('click', () => {
+          bgMusic.play().catch(err => console.log('无法播放音乐:', err));
+        }, { once: true });
+      });
+      
+      showAllBlessings();
+    });
+
+    // 重新开始按钮点击事件
+    restartBtn.addEventListener('click', () => {
+      clearAllBlessings();
+      showAllBlessings();
+    });
+
+    // 音量按钮点击事件
+    volumeBtn.addEventListener('click', toggleVolume);
+  </script>
+</body>
+</html>
